@@ -33,7 +33,9 @@ jobs:
       - name: Clone GKI kernel (shallow)
         run: |
           set -euxo pipefail
-          git clone --depth=1 --branch "${KERNEL_BRANCH}" "${KERNEL_REPO}" kernel || \
+          # Try exact 6.1.124 refs used by android14-6.1 GKI.
+          git clone --depth=1 --branch android14-6.1.124_r00 "${KERNEL_REPO}" kernel || \
+          git clone --depth=1 --branch android14-6.1.124 "${KERNEL_REPO}" kernel || \
           git clone --depth=1 --branch android14-6.1-lts "${KERNEL_REPO}" kernel
           cd kernel
           echo "KERNEL_DESCRIBE=$(git describe --always --tags || true)" >> $GITHUB_ENV
@@ -170,3 +172,4 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+

@@ -167,7 +167,7 @@ static int vfcs_req_pre(struct kprobe *p, struct pt_regs *regs)
 	unsigned long lr;
 	unsigned long adpt0, adpt1, chosen = 0;
 	bool f0, f1;
-	struct vfcs_pd_pick pick0, pick1;
+	struct vfcs_pd_pick pick0, pick1, pick;
 	bool p0, p1;
 
 	ctx = regs->regs[0];
@@ -264,6 +264,7 @@ MODULE_LICENSE("GPL v2");
 MODULE_AUTHOR("OpenCode");
 MODULE_DESCRIPTION("Temporary fixed-PD voltage selector hook for vfcs_request_source_power (OS5 PD2425)");
 MODULE_VERSION("0.1");
+
 
 
 
