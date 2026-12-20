@@ -73,7 +73,6 @@ jobs:
           if b.startswith(b'\xef\xbb\xbf'):
               b = b[3:]
           b = b.replace(b'\r\n', b'\n')
-          # ensure proper format and final newline
           lines = []
           for line in b.decode().strip().splitlines():
               line=line.strip()
@@ -84,10 +83,15 @@ jobs:
           out = ('\n'.join(lines) + '\n').encode()
           Path('Module.symvers').write_bytes(out)
           Path('extra.symvers').write_bytes(out)
+          print('extra.symvers:')
           print(out.decode())
           PY
-          # Use as extra symbols (do NOT replace kernel/Module.symvers).
-          cp -v extra.symvers "$GITHUB_WORKSPACE/../extra.symvers" || cp -v extra.symvers /tmp/extra.symvers
+          # Ensure kernel has a Module.symvers file for modpost (may be absent after modules_prepare).
+          touch kernel/Module.symvers
+          # Place extra.symvers where build step references it.
+          cp -v extra.symvers "$GITHUB_WORKSPACE/extra.symvers"
+          # Avoid stale module symvers in source dir confusing modpost.
+          rm -f "$GITHUB_WORKSPACE/Module.symvers"
 
       - name: Build module
         run: |
@@ -197,6 +201,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
