@@ -127,7 +127,7 @@ jobs:
           PY
           # Use as the only symbol source (no vmlinux build; only our 6 confirmed imports expected).
           cp -v Module.symvers kernel/Module.symvers
-          rm -f "$GITHUB_WORKSPACE/Module.symvers"
+          cp -v Module.symvers "$GITHUB_WORKSPACE/Module.symvers.clean"
 
       - name: Build module
         run: |
@@ -195,7 +195,8 @@ jobs:
           secs = read_sections(ko)
 
           allowed = {}
-          for line in Path('Module.symvers').read_text().splitlines():
+          symvers_path = Path('Module.symvers.clean') if Path('Module.symvers.clean').exists() else Path('Module.symvers')
+          for line in symvers_path.read_text().splitlines():
               line=line.strip()
               if not line or line.startswith('#'): continue
               parts=line.split()
@@ -249,6 +250,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
