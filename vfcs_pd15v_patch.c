@@ -15,6 +15,7 @@
 #include <linux/kprobes.h>
 #include <linux/kallsyms.h>
 #include <linux/version.h>
+#include <linux/utsname.h>
 #include <linux/vmalloc.h>
 #include <linux/mm.h>
 #include <linux/set_memory.h>
