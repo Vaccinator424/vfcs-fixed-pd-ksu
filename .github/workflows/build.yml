@@ -65,9 +65,20 @@ jobs:
       - name: Inject Module.symvers (confirmed CRCs)
         run: |
           set -euxo pipefail
+          # Strip UTF-8 BOM if present, then inject.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('Module.symvers')
+          b = p.read_bytes()
+          if b.startswith(b'\xef\xbb\xbf'):
+              b = b[3:]
+              p.write_bytes(b)
+              print('stripped BOM from Module.symvers')
+          # also normalize newlines
+          p.write_bytes(b.replace(b'\r\n', b'\n'))
+          print(p.read_text())
+          PY
           cp -v Module.symvers kernel/Module.symvers
-          echo "--- Module.symvers ---"
-          cat kernel/Module.symvers
 
       - name: Build module
         run: |
@@ -177,6 +188,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
