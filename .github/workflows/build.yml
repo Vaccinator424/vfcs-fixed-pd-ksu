@@ -62,6 +62,29 @@ jobs:
           # Sanity: show release
           echo "UTS_RELEASE=$(cat include/generated/utsrelease.h || true)"
 
+      - name: Patch vermagic to match device
+        run: |
+          set -euxo pipefail
+          cd kernel
+          # Device vermagic has trailing " vivo" (vivo vendor kernel). Append it.
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('include/linux/vermagic.h')
+          s = p.read_text()
+          if 'aarch64 vivo' not in s:
+              # common GKI form ends with UTS_MACHINE or "aarch64"
+              if '" aarch64"' in s:
+                  s = s.replace('" aarch64"', '" aarch64 vivo"', 1)
+              elif 'UTS_MACHINE' in s and 'vivo' not in s:
+                  s = s.replace('UTS_MACHINE', 'UTS_MACHINE " vivo"', 1)
+              else:
+                  # fallback: append to VERMAGIC_STRING definition by replacing last closing quote+newline
+                  pass
+          p.write_text(s)
+          print('vermagic.h patched:', 'vivo' in s)
+          PY
+          grep -n "vivo\|VERMAGIC_STRING" include/linux/vermagic.h | head -20
+
       - name: Inject Module.symvers (confirmed CRCs)
         run: |
           set -euxo pipefail
@@ -198,6 +221,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
