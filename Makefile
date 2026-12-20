@@ -1,4 +1,5 @@
 ﻿obj-m += vfcs_fixed_pd.o
+ccflags-y += -fno-stack-protector -fno-stack-protector-strong
 
 # Build against a matching kernel tree (OS5 PD2425):
 #   make KDIR=/path/to/kernel/out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
@@ -15,3 +16,4 @@ all:
 
 clean:
 	$(MAKE) -C $(KDIR) M=$(PWD) clean
+

@@ -65,7 +65,6 @@ jobs:
       - name: Inject Module.symvers (confirmed CRCs)
         run: |
           set -euxo pipefail
-          # Strip UTF-8 BOM if present, then prepare symvers.
           python3 - <<'PY'
           from pathlib import Path
           p = Path('Module.symvers')
@@ -81,18 +80,14 @@ jobs:
               if len(parts) >= 4:
                   crc,name,mod,typ = parts[:4]
                   ns = parts[4] if len(parts) > 4 else ''
-                  # kernel 6.1 Module.symvers: <crc>\t<name>\t<module>\t<type>\t<namespace>
                   lines.append(f"{crc}\t{name}\t{mod}\t{typ}\t{ns}")
           out = ('\n'.join(lines) + '\n').encode()
           Path('Module.symvers').write_bytes(out)
-          Path('extra.symvers').write_bytes(out)
-          print('extra.symvers:')
+          print('Module.symvers:')
           print(out.decode())
           PY
-          # Provide valid symvers for modpost.
-          cp -v extra.symvers kernel/Module.symvers
-          # extra.symvers already in workspace; ensure kernel has empty Module.symvers and source has no stale one.
-          # Avoid stale module symvers in source dir confusing modpost.
+          # Use as the only symbol source (no vmlinux build; only our 6 confirmed imports expected).
+          cp -v Module.symvers kernel/Module.symvers
           rm -f "$GITHUB_WORKSPACE/Module.symvers"
 
       - name: Build module
@@ -100,7 +95,7 @@ jobs:
           set -euxo pipefail
           cd kernel
           export ARCH=arm64 LLVM=1
-          make -C . M="$GITHUB_WORKSPACE" KBUILD_EXTRA_SYMBOLS="$GITHUB_WORKSPACE/extra.symvers" modules -j"$(nproc)"
+          make -C . M="$GITHUB_WORKSPACE" modules -j"$(nproc)"
           ls -la "$GITHUB_WORKSPACE"/vfcs_fixed_pd.ko
 
       - name: Verify vermagic and imported CRCs
@@ -203,6 +198,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
