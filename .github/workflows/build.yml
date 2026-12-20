@@ -66,24 +66,40 @@ jobs:
         run: |
           set -euxo pipefail
           cd kernel
-          # Device vermagic has trailing " vivo" (vivo vendor kernel). Append it.
           python3 - <<'PY'
-          import pathlib
-          p = pathlib.Path('include/linux/vermagic.h')
-          s = p.read_text()
-          if 'aarch64 vivo' not in s:
-              # common GKI form ends with UTS_MACHINE or "aarch64"
-              if '" aarch64"' in s:
-                  s = s.replace('" aarch64"', '" aarch64 vivo"', 1)
-              elif 'UTS_MACHINE' in s and 'vivo' not in s:
-                  s = s.replace('UTS_MACHINE', 'UTS_MACHINE " vivo"', 1)
-              else:
-                  # fallback: append to VERMAGIC_STRING definition by replacing last closing quote+newline
-                  pass
-          p.write_text(s)
-          print('vermagic.h patched:', 'vivo' in s)
+          import pathlib, re
+          p = pathlib.Path('include/generated/utsrelease.h')
+          uts = p.read_text().strip()
+          print('utsrelease:', uts)
+          v = pathlib.Path('include/linux/vermagic.h')
+          s = v.read_text()
+          print('--- before ---')
+          for i,line in enumerate(s.splitlines(),1):
+              if 'VERMAGIC' in line or 'UTS_RELEASE' in line or 'aarch64' in line.lower():
+                  print(i, line)
+          target = '6.1.124-android14-11-maybe-dirty SMP preempt mod_unload modversions aarch64 vivo'
+          # Replace VERMAGIC_STRING definition wholesale.
+          m = re.search(r'#define\s+VERMAGIC_STRING\s+.*', s, re.S)
+          if m:
+              # capture to end of macro (lines ending with backslash)
+              start = m.start()
+              end = start
+              lines = s[start:].splitlines()
+              taken = 0
+              for ln in lines:
+                  taken += len(ln) + 1
+                  if not ln.rstrip().endswith('\\'):
+                      break
+              end = start + taken
+              new = f'#define VERMAGIC_STRING "{target}"\n'
+              s = s[:start] + new + s[end:]
+          else:
+              # fallback
+              s += f'\n#undef VERMAGIC_STRING\n#define VERMAGIC_STRING "{target}"\n'
+          v.write_text(s)
+          print('--- after ---')
+          print([l for l in s.splitlines() if 'VERMAGIC_STRING' in l][:5])
           PY
-          grep -n "vivo\|VERMAGIC_STRING" include/linux/vermagic.h | head -20
 
       - name: Inject Module.symvers (confirmed CRCs)
         run: |
@@ -221,6 +237,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
