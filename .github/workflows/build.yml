@@ -45,15 +45,20 @@ jobs:
           set -euxo pipefail
           cd kernel
           # Force exact UTS_RELEASE so vermagic matches the target device.
+          # Target: 6.1.124-android14-11-maybe-dirty ...
+          sed -i 's/^VERSION.*/VERSION = 6/' Makefile
+          sed -i 's/^PATCHLEVEL.*/PATCHLEVEL = 1/' Makefile
+          sed -i 's/^SUBLEVEL.*/SUBLEVEL = 124/' Makefile
+          sed -i 's/^EXTRAVERSION.*/EXTRAVERSION =/' Makefile
           echo "-android14-11-maybe-dirty" > localversion
           echo "" > .scmversion
           export ARCH=arm64 LLVM=1
           make gki_defconfig
-          # Ensure required configs
+          # Ensure required configs; disable BTF/WERROR to avoid host-tool build breakage on ubuntu-latest.
           ./scripts/config --file .config -e MODULES -e MODVERSIONS -e KPROBES -e HAVE_KPROBES
-          ./scripts/config --file .config -d LOCALVERSION_AUTO
+          ./scripts/config --file .config -d LOCALVERSION_AUTO -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d WERROR
           make olddefconfig
-          make ARCH=arm64 LLVM=1 modules_prepare -j"$(nproc)"
+          make ARCH=arm64 LLVM=1 prepare modules_prepare -j"$(nproc)"
           # Sanity: show release
           echo "UTS_RELEASE=$(cat include/generated/utsrelease.h || true)"
 
@@ -172,4 +177,6 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
+
 
