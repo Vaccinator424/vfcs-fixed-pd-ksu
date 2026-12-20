@@ -166,21 +166,33 @@ jobs:
           print(out)
 
           # locate __versions via llvm-readelf -x
-          # easier: parse raw ELF section
+          # Parse ELF sections without external deps.
           def read_sections(path):
-              from elftools.elf.elffile import ELFFile
-              e = ELFFile(open(path,'rb'))
+              data = Path(path).read_bytes()
+              assert data[:4] == b'\x7fELF'
+              is64 = data[4] == 2
+              le = data[5] == 1
+              endian = '<' if le else '>'
+              if is64:
+                  e_shoff = struct.unpack_from(endian+'Q', data, 40)[0]
+                  e_shentsize, e_shnum, e_shstrndx = struct.unpack_from(endian+'HHH', data, 58)
+                  def sh(off):
+                      return struct.unpack_from(endian+'IIQQQQIIQQ', data, off)
+              else:
+                  e_shoff = struct.unpack_from(endian+'I', data, 32)[0]
+                  e_shentsize, e_shnum, e_shstrndx = struct.unpack_from(endian+'HHH', data, 46)
+                  def sh(off):
+                      return struct.unpack_from(endian+'IIIIIIIIII', data, off)
+              shdrs = [sh(e_shoff + i*e_shentsize) for i in range(e_shnum)]
+              strsec = shdrs[e_shstrndx]
+              strtab = data[strsec[4]:strsec[4]+strsec[5]]
               secs = {}
-              for s in e.iter_sections():
-                  secs[s.name] = s.data()
+              for s in shdrs:
+                  name = strtab[s[0]:].split(b'\x00',1)[0].decode('latin1',errors='ignore')
+                  secs[name] = data[s[4]:s[4]+s[5]]
               return secs
 
-          try:
-              secs = read_sections(ko)
-          except Exception as ex:
-              print('pyelftools not available, installing...')
-              subprocess.check_call([sys.executable,'-m','pip','install','--break-system-packages','pyelftools'])
-              secs = read_sections(ko)
+          secs = read_sections(ko)
 
           allowed = {}
           for line in Path('Module.symvers').read_text().splitlines():
@@ -237,6 +249,8 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
+
 
 
 
