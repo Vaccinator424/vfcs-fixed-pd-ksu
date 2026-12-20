@@ -65,27 +65,36 @@ jobs:
       - name: Inject Module.symvers (confirmed CRCs)
         run: |
           set -euxo pipefail
-          # Strip UTF-8 BOM if present, then inject.
+          # Strip UTF-8 BOM if present, then prepare symvers.
           python3 - <<'PY'
           from pathlib import Path
           p = Path('Module.symvers')
           b = p.read_bytes()
           if b.startswith(b'\xef\xbb\xbf'):
               b = b[3:]
-              p.write_bytes(b)
-              print('stripped BOM from Module.symvers')
-          # also normalize newlines
-          p.write_bytes(b.replace(b'\r\n', b'\n'))
-          print(p.read_text())
+          b = b.replace(b'\r\n', b'\n')
+          # ensure proper format and final newline
+          lines = []
+          for line in b.decode().strip().splitlines():
+              line=line.strip()
+              if not line or line.startswith('#'): continue
+              parts=line.split()
+              if len(parts) == 4:
+                  lines.append('\t'.join(parts))
+          out = ('\n'.join(lines) + '\n').encode()
+          Path('Module.symvers').write_bytes(out)
+          Path('extra.symvers').write_bytes(out)
+          print(out.decode())
           PY
-          cp -v Module.symvers kernel/Module.symvers
+          # Use as extra symbols (do NOT replace kernel/Module.symvers).
+          cp -v extra.symvers "$GITHUB_WORKSPACE/../extra.symvers" || cp -v extra.symvers /tmp/extra.symvers
 
       - name: Build module
         run: |
           set -euxo pipefail
           cd kernel
           export ARCH=arm64 LLVM=1
-          make -C . M="$GITHUB_WORKSPACE" modules -j"$(nproc)"
+          make -C . M="$GITHUB_WORKSPACE" KBUILD_EXTRA_SYMBOLS="$GITHUB_WORKSPACE/extra.symvers" modules -j"$(nproc)"
           ls -la "$GITHUB_WORKSPACE"/vfcs_fixed_pd.ko
 
       - name: Verify vermagic and imported CRCs
@@ -188,6 +197,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
