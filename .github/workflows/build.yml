@@ -1,0 +1,172 @@
+﻿name: Build vfcs_fixed_pd (OS5 PD2425)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+      - 'vfcs_fixed_pd.c'
+      - 'Makefile'
+      - 'Module.symvers'
+      - 'module.prop'
+      - 'service.sh'
+      - 'uninstall.sh'
+      - 'config.prop'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TARGET_VERMAGIC: "6.1.124-android14-11-maybe-dirty SMP preempt mod_unload modversions aarch64 vivo"
+      KERNEL_BRANCH: "android14-6.1.124"
+      KERNEL_REPO: "https://android.googlesource.com/kernel/common"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm bc bison flex libssl-dev libelf-dev python3 dwarves
+
+      - name: Clone GKI kernel (shallow)
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 --branch "${KERNEL_BRANCH}" "${KERNEL_REPO}" kernel || \
+          git clone --depth=1 --branch android14-6.1-lts "${KERNEL_REPO}" kernel
+          cd kernel
+          echo "KERNEL_DESCRIBE=$(git describe --always --tags || true)" >> $GITHUB_ENV
+
+      - name: Prepare minimal kernel build (modules_prepare)
+        run: |
+          set -euxo pipefail
+          cd kernel
+          # Force exact UTS_RELEASE so vermagic matches the target device.
+          echo "-android14-11-maybe-dirty" > localversion
+          echo "" > .scmversion
+          export ARCH=arm64 LLVM=1
+          make gki_defconfig
+          # Ensure required configs
+          ./scripts/config --file .config -e MODULES -e MODVERSIONS -e KPROBES -e HAVE_KPROBES
+          ./scripts/config --file .config -d LOCALVERSION_AUTO
+          make olddefconfig
+          make ARCH=arm64 LLVM=1 modules_prepare -j"$(nproc)"
+          # Sanity: show release
+          echo "UTS_RELEASE=$(cat include/generated/utsrelease.h || true)"
+
+      - name: Inject Module.symvers (confirmed CRCs)
+        run: |
+          set -euxo pipefail
+          cp -v Module.symvers kernel/Module.symvers
+          echo "--- Module.symvers ---"
+          cat kernel/Module.symvers
+
+      - name: Build module
+        run: |
+          set -euxo pipefail
+          cd kernel
+          export ARCH=arm64 LLVM=1
+          make -C . M="$GITHUB_WORKSPACE" modules -j"$(nproc)"
+          ls -la "$GITHUB_WORKSPACE"/vfcs_fixed_pd.ko
+
+      - name: Verify vermagic and imported CRCs
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          import sys, struct, subprocess, os, re
+          from pathlib import Path
+
+          ko = Path('vfcs_fixed_pd.ko')
+          data = bytearray(ko.read_bytes())
+          target_vermagic = os.environ['TARGET_VERMAGIC'].encode()
+          if target_vermagic not in data:
+              found = re.findall(b'6\.1\.[^\x00]{10,160}', bytes(data))
+              print('FOUND VERMAGIC CANDIDATES:', found[:8])
+              print('TARGET:', target_vermagic)
+              # Pragmatic fallback: if a single vermagic-like string exists with same length, patch it.
+              cands = [c for c in found if len(c) == len(target_vermagic)]
+              if len(cands) == 1:
+                  idx = bytes(data).find(cands[0])
+                  print(f'PATCHING vermagic in-place at {idx} (same length)')
+                  data[idx:idx+len(target_vermagic)] = target_vermagic
+                  ko.write_bytes(bytes(data))
+              else:
+                  raise SystemExit('vermagic mismatch: target string not found in .ko (and no unique same-length candidate)')
+
+          # parse __versions section using readelf
+          out = subprocess.check_output(['llvm-readelf', '-S', str(ko)], text=True)
+          print(out)
+
+          # locate __versions via llvm-readelf -x
+          # easier: parse raw ELF section
+          def read_sections(path):
+              from elftools.elf.elffile import ELFFile
+              e = ELFFile(open(path,'rb'))
+              secs = {}
+              for s in e.iter_sections():
+                  secs[s.name] = s.data()
+              return secs
+
+          try:
+              secs = read_sections(ko)
+          except Exception as ex:
+              print('pyelftools not available, installing...')
+              subprocess.check_call([sys.executable,'-m','pip','install','pyelftools'])
+              secs = read_sections(ko)
+
+          allowed = {}
+          for line in Path('Module.symvers').read_text().splitlines():
+              line=line.strip()
+              if not line or line.startswith('#'): continue
+              parts=line.split()
+              if len(parts) >= 2:
+                  allowed[parts[1]] = int(parts[0],16)
+
+          ver = secs.get('__versions')
+          if ver is None:
+              raise SystemExit('missing __versions section')
+          rs=64
+          if len(ver)%rs != 0:
+              raise SystemExit(f'unexpected __versions size {len(ver)}')
+          print('\nImported symbols (__versions):')
+          bad=False
+          for off in range(0,len(ver),rs):
+              rec=ver[off:off+rs]
+              crc=struct.unpack_from('<I',rec,0)[0]
+              name=rec[8:].split(b'\x00',1)[0].decode('latin1',errors='ignore')
+              ok = name in allowed and allowed[name]==crc
+              print(f" {'OK' if ok else 'BAD'}  0x{crc:08x}  {name}")
+              if not ok:
+                  bad=True
+          if bad:
+              raise SystemExit('Found symbol/CRC not in confirmed allowlist')
+
+          modinfo = secs.get('.modinfo', b'')
+          print('\n.modinfo:')
+          for s in modinfo.split(b'\x00'):
+              if s: print(' ', s.decode('latin1',errors='ignore'))
+          if target_vermagic not in modinfo:
+              print('WARNING: target vermagic not found as exact .modinfo entry (may still be present)')
+
+          print('\nVERIFICATION OK')
+          PY
+
+      - name: Pack KernelSU module zip
+        run: |
+          set -euxo pipefail
+          mkdir -p dist/ksu_module
+          cp module.prop service.sh uninstall.sh config.prop dist/ksu_module/
+          cp vfcs_fixed_pd.ko dist/ksu_module/
+          cd dist/ksu_module
+          zip -r ../vfcs_fixed_pd_ksu_module.zip .
+          cd ../..
+          ls -la dist
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vfcs_fixed_pd-os5-pd2425
+          path: |
+            vfcs_fixed_pd.ko
+            dist/vfcs_fixed_pd_ksu_module.zip

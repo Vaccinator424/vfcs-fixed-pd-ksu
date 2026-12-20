@@ -1,0 +1,6 @@
+﻿# VFCS Fixed PD selector config
+# Copy to /data/adb/vfcs_fixed_pd.conf to override without editing module.
+# SAFE DEFAULT: keep dry_run=1 until dmesg confirms correct PDO selection.
+DRY_RUN=1
+MAX_MV=15000
+MAX_MA=2000

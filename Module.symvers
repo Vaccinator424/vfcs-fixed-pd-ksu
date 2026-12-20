@@ -1,0 +1,6 @@
+﻿0x3ab53021	module_layout	vmlinux	EXPORT_SYMBOL
+0x92997ed8	_printk	vmlinux	EXPORT_SYMBOL
+0x0472cf3b	register_kprobe	vmlinux	EXPORT_SYMBOL_GPL
+0xeb78b1ed	unregister_kprobe	vmlinux	EXPORT_SYMBOL_GPL
+0xda4ece69	param_ops_bool	vmlinux	EXPORT_SYMBOL
+0xae3c2849	param_ops_uint	vmlinux	EXPORT_SYMBOL

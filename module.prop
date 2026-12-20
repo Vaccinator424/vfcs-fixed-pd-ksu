@@ -1,0 +1,6 @@
+﻿id=vfcs_fixed_pd
+name=VFCS Fixed PD Selector (OS5 PD2425)
+version=v0.1
+versionCode=1
+author=OpenCode
+description=Dry-run by default. Hooks vfcs_request_source_power to pick best fixed PDO (>9V) for 9000mV/2000mA fixed-PD requests on OS5.
