@@ -9,3 +9,8 @@
 0x0472cf3b	register_kprobe	vmlinux	EXPORT_SYMBOL_GPL
 0xeb78b1ed	unregister_kprobe	vmlinux	EXPORT_SYMBOL_GPL
 0xda4ece69	param_ops_bool	vmlinux	EXPORT_SYMBOL
+0x263c3152	bcmp	vmlinux	EXPORT_SYMBOL
+0xdcb764ad	memset	vmlinux	EXPORT_SYMBOL
+0xaf56600a	arm64_use_ng_mappings	vmlinux	EXPORT_SYMBOL
+0xa6e1a69d	kick_all_cpus_sync	vmlinux	EXPORT_SYMBOL_GPL
+
