@@ -78,16 +78,19 @@ jobs:
               line=line.strip()
               if not line or line.startswith('#'): continue
               parts=line.split()
-              if len(parts) == 4:
-                  lines.append('\t'.join(parts))
+              if len(parts) >= 4:
+                  crc,name,mod,typ = parts[:4]
+                  ns = parts[4] if len(parts) > 4 else ''
+                  # kernel 6.1 Module.symvers: <crc>\t<name>\t<module>\t<type>\t<namespace>
+                  lines.append(f"{crc}\t{name}\t{mod}\t{typ}\t{ns}")
           out = ('\n'.join(lines) + '\n').encode()
           Path('Module.symvers').write_bytes(out)
           Path('extra.symvers').write_bytes(out)
           print('extra.symvers:')
           print(out.decode())
           PY
-          # Ensure kernel has a Module.symvers file for modpost (may be absent after modules_prepare).
-          touch kernel/Module.symvers
+          # Provide valid symvers for modpost.
+          cp -v extra.symvers kernel/Module.symvers
           # extra.symvers already in workspace; ensure kernel has empty Module.symvers and source has no stale one.
           # Avoid stale module symvers in source dir confusing modpost.
           rm -f "$GITHUB_WORKSPACE/Module.symvers"
@@ -200,6 +203,8 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
+
 
 
 
