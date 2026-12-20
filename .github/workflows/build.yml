@@ -17,7 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      TARGET_VERMAGIC: "6.1.124-android14-11-maybe-dirty SMP preempt mod_unload modversions aarch64 vivo"
+      TARGET_VERMAGIC: "6.1.124-android14-11-maybe-dirty SMP preempt mod_unload modversions aarch64 vivo "
       KERNEL_BRANCH: "android14-6.1.124"
       KERNEL_REPO: "https://android.googlesource.com/kernel/common"
     steps:
@@ -77,7 +77,7 @@ jobs:
           for i,line in enumerate(s.splitlines(),1):
               if 'VERMAGIC' in line or 'UTS_RELEASE' in line or 'aarch64' in line.lower():
                   print(i, line)
-          target = '6.1.124-android14-11-maybe-dirty SMP preempt mod_unload modversions aarch64 vivo'
+          target = '6.1.124-android14-11-maybe-dirty SMP preempt mod_unload modversions aarch64 vivo '
           # Replace VERMAGIC_STRING definition wholesale.
           m = re.search(r'#define\s+VERMAGIC_STRING\s+.*', s, re.S)
           if m:
@@ -250,6 +250,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
