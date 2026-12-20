@@ -179,7 +179,7 @@ jobs:
               secs = read_sections(ko)
           except Exception as ex:
               print('pyelftools not available, installing...')
-              subprocess.check_call([sys.executable,'-m','pip','install','pyelftools'])
+              subprocess.check_call([sys.executable,'-m','pip','install','--break-system-packages','pyelftools'])
               secs = read_sections(ko)
 
           allowed = {}
@@ -237,6 +237,7 @@ jobs:
           path: |
             vfcs_fixed_pd.ko
             dist/vfcs_fixed_pd_ksu_module.zip
+
 
 
 
